@@ -30,124 +30,127 @@ systemsFoundations/
 ├── .gitignore
 │
 ├── part_1_foundations/                           # Theory (rewritten from existing)
+│   ├── overview.md
 │   ├── 01_operating_systems/
-│   │   ├── README.md                            # Section overview + connections
+│   │   ├── operating_systems.md                 # Section overview + connections
 │   │   ├── 01_processes/
-│   │   │   ├── README.md                        # Theory + production reality + deep-dive Qs
+│   │   │   ├── processes.md                     # Theory + production reality + deep-dive Qs
 │   │   │   └── exercises/
 │   │   │       ├── process_supervisor.py         # Build a simple systemd-like supervisor
 │   │   │       └── scheduler_sim.py              # Scheduler with K8s connection
 │   │   ├── 02_memory/
-│   │   │   ├── README.md
+│   │   │   ├── memory.md
 │   │   │   └── exercises/
 │   │   │       ├── page_table_walker.py          # TLB + page table with hit rate analysis
 │   │   │       └── memory_allocator.c            # Slab allocator with buffer pool connection
 │   │   ├── 03_concurrency/
-│   │   │   ├── README.md
+│   │   │   ├── concurrency.md
 │   │   │   └── exercises/
 │   │   │       ├── bounded_buffer.py             # With backpressure + Kafka connection
 │   │   │       └── lock_implementations.py       # Spin lock, mutex, read-write lock
 │   │   └── 04_persistence/
-│   │       ├── README.md
+│   │       ├── persistence.md
 │   │       └── exercises/
 │   │           └── journaling_sim.py             # WAL + crash recovery simulation
 │   │
 │   ├── 02_networking/
-│   │   ├── README.md
+│   │   ├── networking.md
 │   │   ├── 01_fundamentals/
-│   │   │   ├── README.md
+│   │   │   ├── fundamentals.md
 │   │   │   └── exercises/
 │   │   │       └── packet_parser.py              # Parse raw packet bytes
 │   │   ├── 02_transport/
-│   │   │   ├── README.md
+│   │   │   ├── transport.md
 │   │   │   └── exercises/
 │   │   │       └── reliable_transport.py         # Build reliable transport on UDP
 │   │   └── 03_application/
-│   │       ├── README.md
+│   │       ├── application.md
 │   │       └── exercises/
 │   │           └── http_server.py                # Simple HTTP/1.1 server from scratch
 │   │
 │   ├── 03_databases/
-│   │   ├── README.md
+│   │   ├── databases.md
 │   │   ├── 01_storage_engines/
-│   │   │   ├── README.md
+│   │   │   ├── storage_engines.md
 │   │   │   └── exercises/
 │   │   │       └── page_layout.py                # Simulate row vs column storage
 │   │   ├── 02_indexing/
-│   │   │   ├── README.md
+│   │   │   ├── indexing.md
 │   │   │   └── exercises/
 │   │   │       └── btree_with_disk.py            # B+ tree with disk I/O simulation
 │   │   ├── 03_transactions/
-│   │   │   ├── README.md
+│   │   │   ├── transactions.md
 │   │   │   └── exercises/
 │   │   │       └── mvcc_sim.py                   # MVCC with snapshot isolation
 │   │   └── 04_recovery/
-│   │       ├── README.md
+│   │       ├── recovery.md
 │   │       └── exercises/
 │   │           └── wal_recovery.py               # WAL write + crash + replay
 │   │
 │   └── 04_distributed_systems/
-│       ├── README.md
+│       ├── distributed_systems.md
 │       ├── 01_time_and_order/
-│       │   ├── README.md
+│       │   ├── time_and_order.md
 │       │   └── exercises/
 │       │       └── vector_clock.py               # Vector clocks + causal violation detection
 │       ├── 02_replication/
-│       │   ├── README.md
+│       │   ├── replication.md
 │       │   └── exercises/
 │       │       └── replication_sim.py            # Leader-follower with lag measurement
 │       ├── 03_partitioning/
-│       │   ├── README.md
+│       │   ├── partitioning.md
 │       │   └── exercises/
 │       │       └── partitioning_sim.py           # Hash vs range partitioning + rebalancing
 │       ├── 04_consensus/
-│       │   ├── README.md
+│       │   ├── consensus.md
 │       │   └── exercises/
 │       │       └── raft_sim.py                   # Simplified Raft leader election
 │       ├── 05_batch_processing/
-│       │   ├── README.md
+│       │   ├── batch_processing.md
 │       │   └── exercises/
 │       │       └── mapreduce_sim.py              # MapReduce word count + shuffle phase
 │       └── 06_stream_processing/
-│           ├── README.md
+│           ├── stream_processing.md
 │           └── exercises/
 │               └── stream_processor.py           # Windowed aggregation + watermarks
 │
 ├── part_2_modern_systems/                        # Entirely new
+│   ├── overview.md
 │   ├── 05_ai_ml_systems/
-│   │   ├── README.md                             # Module overview
+│   │   ├── ai_ml_systems.md                     # Module overview
 │   │   ├── 01_gpu_fundamentals/
-│   │   │   └── README.md
+│   │   │   └── gpu_fundamentals.md
 │   │   ├── 02_training_infrastructure/
-│   │   │   └── README.md
+│   │   │   └── training_infrastructure.md
 │   │   ├── 03_inference_serving/
-│   │   │   ├── README.md
+│   │   │   ├── inference_serving.md
 │   │   │   └── exercises/
 │   │   │       ├── kv_cache_calculator.py        # KV-cache memory calculations
 │   │   │       └── batching_simulator.py         # Static vs continuous batching comparison
 │   │   ├── 04_vector_databases_rag/
-│   │   │   ├── README.md
+│   │   │   ├── vector_databases_rag.md
 │   │   │   └── exercises/
 │   │   │       └── rag_pipeline.py               # Chunk → embed → retrieve pipeline
 │   │   └── 05_agentic_architecture/
-│   │       └── README.md
+│   │       └── agentic_architecture.md
 │   │
 │   └── 06_observability_operations/
-│       ├── README.md
+│       ├── observability_operations.md
 │       ├── 01_monitoring_metrics/
-│       │   └── README.md
+│       │   └── monitoring_metrics.md
 │       ├── 02_distributed_tracing/
-│       │   └── README.md
+│       │   └── distributed_tracing.md
 │       ├── 03_operational_patterns/
-│       │   └── README.md
+│       │   └── operational_patterns.md
 │       └── 04_production_debugging/
-│           ├── README.md
+│           ├── production_debugging.md
 │           └── exercises/
 │               └── debugging_scenarios.md        # Structured debugging walkthroughs
 │
 ├── part_3_building_blocks/                       # Restructured from existing
+│   ├── overview.md
 │   └── 07_building_blocks/
-│       ├── README.md                             # Overview + when to use what
+│       ├── building_blocks.md                    # Overview + when to use what
 │       ├── 01_load_balancing.md
 │       ├── 02_caching.md
 │       ├── 03_message_queues.md
@@ -160,8 +163,9 @@ systemsFoundations/
 │       └── 10_service_mesh.md
 │
 ├── part_4_design_practice/                       # The core training ground
+│   ├── overview.md
 │   ├── 08_high_level_design/
-│   │   ├── README.md                             # How to approach design exercises
+│   │   ├── high_level_design.md                  # How to approach design exercises
 │   │   ├── 01_figma_multiplayer.md
 │   │   ├── 02_notion_realtime_editor.md
 │   │   ├── 03_collaborative_code_editor.md
@@ -182,7 +186,7 @@ systemsFoundations/
 │   │   └── 18_ride_matching.md
 │   │
 │   ├── 09_deep_dive_exercises/
-│   │   ├── README.md
+│   │   ├── deep_dive_exercises.md
 │   │   ├── 01_what_happens_when/                 # "Walk me through..." questions
 │   │   │   ├── url_to_page.md
 │   │   │   ├── postgres_insert.md
@@ -206,7 +210,7 @@ systemsFoundations/
 │   │       └── backpressure_patterns.md
 │   │
 │   └── 10_low_level_design/
-│       ├── README.md
+│       ├── low_level_design.md
 │       ├── 01_connection_pool.md
 │       ├── 02_circuit_breaker.md
 │       ├── 03_distributed_rate_limiter.md
@@ -219,21 +223,22 @@ systemsFoundations/
 │       └── 10_webhook_delivery.md
 │
 ├── part_5_estimation/
+│   ├── overview.md
 │   └── 11_estimation/
-│       ├── README.md                             # Reference numbers, methodology
+│       ├── estimation.md                         # Reference numbers, methodology
 │       ├── reference_numbers.md                  # Latency, throughput, cost, GPU specs
 │       └── exercises/
 │           └── estimation_drills.md              # 15 back-of-envelope calculations
 │
 └── resources/
-    └── README.md                                 # Reading list, papers, courses
+    └── learning_resources.md                     # Reading list, papers, courses
 ```
 
 ---
 
-## Theory Module README Template (Part 1)
+## Theory Module Content Template (Part 1)
 
-Every theory module README follows this enhanced structure:
+Every theory module content file follows this enhanced structure:
 
 ```markdown
 # [Topic Name]
@@ -701,7 +706,7 @@ Forward references to Module 08 exercises that use this building block.
 
 ### Module 08: High-Level Design Exercises
 
-#### README.md — How to Approach Design Exercises
+#### high_level_design.md — How to Approach Design Exercises
 
 Cover the structured approach:
 1. Clarify requirements (5 min) — ask questions, distinguish functional vs non-functional

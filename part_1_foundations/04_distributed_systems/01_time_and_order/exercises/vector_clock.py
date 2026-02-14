@@ -1,380 +1,370 @@
-#!/usr/bin/env python3
 """
 Vector Clock Implementation
 
-Demonstrates vector clocks for tracking causality in distributed systems.
+Implement vector clocks for tracking causality in distributed systems.
+Vector clocks are arrays of logical counters (one per process) that capture
+the happens-before relationship precisely — unlike Lamport timestamps,
+vector clocks can distinguish causally related events from concurrent ones.
 
-DDIA Reference: Chapter 5, 8
+System Design Connection:
+    Vector clocks are how Dynamo-style databases (Riak, early DynamoDB) detect
+    conflicting writes from concurrent clients. When two writes to the same key
+    happen without knowledge of each other, their vector clocks are incomparable,
+    signaling a conflict that needs resolution. Understanding causal ordering
+    helps you reason about consistency in any replicated system — from Cassandra's
+    last-write-wins to CRDTs in collaborative editors like Figma.
+
+DDIA Reference: Chapter 5 (Version Vectors), Chapter 8 (Ordering)
+Lamport 1978: "Time, Clocks, and the Ordering of Events in a Distributed System"
 
 Usage:
-    python vector_clock.py
-
-Exercises:
-    1. Trace through the examples
-    2. Implement missing methods (marked TODO)
-    3. Build a simple distributed simulation using vector clocks
+    pytest test_vector_clock.py
 """
 
-from typing import Dict, List, Optional, Tuple
+from __future__ import annotations
+
+from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
-from copy import deepcopy
+from typing import Any
 
 
-class Ordering(Enum):
-    """Possible orderings between two events."""
-    BEFORE = "before"       # a → b
-    AFTER = "after"         # b → a
-    CONCURRENT = "concurrent"  # a ∥ b
-    EQUAL = "equal"         # same event
+class CausalOrdering(Enum):
+    """Possible causal orderings between two events."""
+    BEFORE = "before"           # a → b (a happened before b)
+    AFTER = "after"             # b → a (a happened after b)
+    CONCURRENT = "concurrent"   # a ∥ b (concurrent, no causal relation)
+    EQUAL = "equal"             # same logical timestamp
 
 
-@dataclass
 class VectorClock:
     """
-    Vector clock implementation.
+    Vector clock implementation for tracking causality.
 
-    Each process maintains a vector of counters:
-    - Index i corresponds to process i
-    - clock[i] is the number of events at process i that causally precede
-      (or include) the current event
+    Each process in the system maintains a vector of counters, one per process.
+    The counter for process i represents the number of events at process i
+    that causally precede (or include) the current event.
+
+    Rules:
+        1. Before each local event at process i: increment clock[i]
+        2. When sending a message: include the entire vector clock
+        3. When receiving a message at process i:
+           - Merge: clock[j] = max(clock[j], received[j]) for all j
+           - Then increment clock[i]
+
+    Attributes:
+        clock: Dictionary mapping process IDs to their counter values.
+               Missing keys are implicitly 0.
     """
-    clock: Dict[str, int] = field(default_factory=dict)
 
-    def __getitem__(self, process: str) -> int:
-        """Get the counter for a process (0 if not seen)."""
-        return self.clock.get(process, 0)
-
-    def __setitem__(self, process: str, value: int) -> None:
-        """Set the counter for a process."""
-        self.clock[process] = value
-
-    def increment(self, process: str) -> 'VectorClock':
+    def __init__(self, clock: dict[str, int] | None = None) -> None:
         """
-        Increment the counter for a process.
-        Called when process generates an event.
-        """
-        new_clock = VectorClock(deepcopy(self.clock))
-        new_clock[process] = self[process] + 1
-        return new_clock
+        Initialize a vector clock.
 
-    def merge(self, other: 'VectorClock') -> 'VectorClock':
+        Args:
+            clock: Optional initial clock values. Defaults to empty (all zeros).
         """
-        Merge with another vector clock (take element-wise max).
-        Called when receiving a message.
-        """
-        new_clock = VectorClock()
-        all_processes = set(self.clock.keys()) | set(other.clock.keys())
+        # HINT: Store a copy of the clock dict (or empty dict if None)
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-        for process in all_processes:
-            new_clock[process] = max(self[process], other[process])
-
-        return new_clock
-
-    def receive(self, other: 'VectorClock', process: str) -> 'VectorClock':
+    def get(self, process_id: str) -> int:
         """
-        Handle receiving a message with timestamp.
-        Merge and then increment.
-        """
-        merged = self.merge(other)
-        return merged.increment(process)
+        Get the counter value for a process.
 
-    def compare(self, other: 'VectorClock') -> Ordering:
-        """
-        Compare this clock with another.
+        Args:
+            process_id: The process identifier.
 
         Returns:
-            BEFORE: self → other (self happened before other)
-            AFTER: other → self (self happened after other)
-            CONCURRENT: self ∥ other (concurrent events)
-            EQUAL: same vector
+            The counter value (0 if the process hasn't been seen).
         """
-        all_processes = set(self.clock.keys()) | set(other.clock.keys())
+        # HINT: Use dict.get() with default 0
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-        less_than_some = False
-        greater_than_some = False
+    def increment(self, process_id: str) -> VectorClock:
+        """
+        Create a new VectorClock with the counter for process_id incremented.
 
-        for process in all_processes:
-            if self[process] < other[process]:
-                less_than_some = True
-            elif self[process] > other[process]:
-                greater_than_some = True
+        This is called when a process generates a local event.
+        Vector clocks are immutable — this returns a NEW clock.
 
-        if less_than_some and not greater_than_some:
-            return Ordering.BEFORE
-        elif greater_than_some and not less_than_some:
-            return Ordering.AFTER
-        elif less_than_some and greater_than_some:
-            return Ordering.CONCURRENT
-        else:
-            return Ordering.EQUAL
+        Args:
+            process_id: The process generating the event.
+
+        Returns:
+            A new VectorClock with the incremented counter.
+        """
+        # HINT: Deep copy the current clock, increment the process's counter,
+        # return a new VectorClock with the updated values
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
+
+    def merge(self, other: VectorClock) -> VectorClock:
+        """
+        Merge this clock with another by taking the element-wise maximum.
+
+        This captures "knowledge of both clocks" — the merged clock
+        reflects all events known to either clock.
+
+        Args:
+            other: The other vector clock to merge with.
+
+        Returns:
+            A new VectorClock with max values from both clocks.
+        """
+        # HINT: Union of all process IDs from both clocks,
+        # take max(self.get(pid), other.get(pid)) for each
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
+
+    def receive(self, sender_clock: VectorClock, receiver_id: str) -> VectorClock:
+        """
+        Handle receiving a message: merge with sender's clock, then increment.
+
+        This is the standard receive operation:
+            1. Merge with sender's timestamp (captures causal knowledge)
+            2. Increment receiver's own counter (this is a new event)
+
+        Args:
+            sender_clock: The vector clock attached to the received message.
+            receiver_id: The ID of the receiving process.
+
+        Returns:
+            A new VectorClock reflecting the receive event.
+        """
+        # HINT: First merge, then increment receiver_id on the merged result
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
+
+    def compare(self, other: VectorClock) -> CausalOrdering:
+        """
+        Compare this clock with another to determine causal ordering.
+
+        Vector clock comparison rules:
+            - V1 < V2  iff  V1[i] <= V2[i] for all i, AND V1 != V2
+              (V1 happened before V2)
+            - V1 > V2  iff  V1[i] >= V2[i] for all i, AND V1 != V2
+              (V1 happened after V2)
+            - V1 ∥ V2  iff  neither V1 < V2 nor V2 < V1
+              (concurrent — some components greater, some less)
+            - V1 == V2  iff  V1[i] == V2[i] for all i
+
+        Args:
+            other: The vector clock to compare against.
+
+        Returns:
+            CausalOrdering indicating the relationship.
+        """
+        # HINT: Iterate over all process IDs in both clocks.
+        # Track two booleans: has_less (self[i] < other[i] for some i)
+        # and has_greater (self[i] > other[i] for some i).
+        # BEFORE → has_less and not has_greater
+        # AFTER → has_greater and not has_less
+        # CONCURRENT → has_less and has_greater
+        # EQUAL → neither has_less nor has_greater
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
+
+    def all_process_ids(self) -> set[str]:
+        """Return the set of all process IDs this clock has seen."""
+        # HINT: Return the keys of the internal clock dict
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, VectorClock):
+            return NotImplemented
+        return self.compare(other) == CausalOrdering.EQUAL
 
     def __repr__(self) -> str:
-        items = sorted(self.clock.items())
-        return "{" + ", ".join(f"{k}:{v}" for k, v in items) + "}"
+        items = sorted(self._clock.items()) if hasattr(self, '_clock') else []
+        return "VC{" + ", ".join(f"{k}:{v}" for k, v in items) + "}"
 
 
 @dataclass
 class Event:
-    """Represents an event in the system."""
-    process: str
+    """An event in a distributed system with its vector clock timestamp."""
+    process_id: str
     name: str
     clock: VectorClock
-    data: Optional[str] = None
+    data: Any = None
 
 
-class Process:
+class DistributedProcess:
     """
-    Simulates a process in a distributed system.
+    Simulates a process in a distributed system that uses vector clocks.
+
+    Each process can:
+    - Generate local events (incrementing its own clock)
+    - Send messages (local event + attach clock to message)
+    - Receive messages (merge clocks + increment)
+
+    Attributes:
+        process_id: Unique identifier for this process.
+        clock: Current vector clock state.
+        event_log: List of all events generated by this process.
     """
-    def __init__(self, name: str):
-        self.name = name
-        self.clock = VectorClock()
-        self.events: List[Event] = []
+
+    def __init__(self, process_id: str) -> None:
+        """
+        Initialize a distributed process.
+
+        Args:
+            process_id: Unique identifier for this process.
+        """
+        # HINT: Initialize process_id, an empty VectorClock, and an empty event log
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
     def local_event(self, event_name: str) -> Event:
-        """Generate a local event."""
-        self.clock = self.clock.increment(self.name)
-        event = Event(self.name, event_name, deepcopy(self.clock))
-        self.events.append(event)
-        return event
+        """
+        Generate a local event (no message passing).
 
-    def send(self, event_name: str) -> Tuple[Event, VectorClock]:
+        Steps:
+            1. Increment this process's counter in the vector clock
+            2. Create an Event with the new clock
+            3. Append to event log
+
+        Args:
+            event_name: Descriptive name for the event.
+
+        Returns:
+            The Event that was generated.
         """
-        Generate a send event and return message timestamp.
+        # HINT: Increment clock, create Event with deepcopy of clock, append to log
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
+
+    def send(self, event_name: str) -> tuple[Event, VectorClock]:
         """
-        event = self.local_event(event_name)
-        return event, deepcopy(self.clock)
+        Generate a send event and return the message timestamp.
+
+        A send is a local event that also produces a clock to attach
+        to the outgoing message.
+
+        Args:
+            event_name: Descriptive name for the send event.
+
+        Returns:
+            Tuple of (the send Event, a copy of the clock to attach to message).
+        """
+        # HINT: Generate a local event, then return (event, deepcopy of current clock)
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
     def receive(self, event_name: str, sender_clock: VectorClock) -> Event:
         """
-        Handle receiving a message with timestamp.
+        Handle receiving a message with an attached vector clock.
+
+        Steps:
+            1. Merge current clock with sender's clock
+            2. Increment this process's counter
+            3. Create and log the receive event
+
+        Args:
+            event_name: Descriptive name for the receive event.
+            sender_clock: The vector clock attached to the received message.
+
+        Returns:
+            The receive Event that was generated.
         """
-        self.clock = self.clock.receive(sender_clock, self.name)
-        event = Event(self.name, event_name, deepcopy(self.clock))
-        self.events.append(event)
-        return event
+        # HINT: Use self.clock.receive(sender_clock, self.process_id),
+        # update self.clock, create Event, append to log
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
 
-class VersionVector:
+class CausalBroadcast:
     """
-    Version vector for conflict detection in distributed storage.
+    Causal broadcast protocol using vector clocks.
 
-    Similar to vector clock but used for data versions rather than events.
+    Ensures messages are delivered in causal order:
+    - If send(m1) → send(m2), then deliver(m1) before deliver(m2)
+    - Messages that are concurrent may be delivered in any order
+
+    This buffers messages until they are "causally ready" — i.e., all
+    causally preceding messages have been delivered.
+
+    A message from process S with clock VC is causally ready at process P if:
+        1. VC[S] == P.clock[S] + 1  (this is the NEXT expected message from S)
+        2. VC[j] <= P.clock[j] for all j != S  (P has seen everything S saw)
     """
 
-    def __init__(self, versions: Optional[Dict[str, int]] = None):
-        self.versions = versions or {}
-
-    def update(self, node: str) -> 'VersionVector':
-        """Increment version for a node."""
-        new_versions = deepcopy(self.versions)
-        new_versions[node] = new_versions.get(node, 0) + 1
-        return VersionVector(new_versions)
-
-    def merge(self, other: 'VersionVector') -> 'VersionVector':
-        """Merge two version vectors (take max of each)."""
-        new_versions = {}
-        all_nodes = set(self.versions.keys()) | set(other.versions.keys())
-        for node in all_nodes:
-            new_versions[node] = max(
-                self.versions.get(node, 0),
-                other.versions.get(node, 0)
-            )
-        return VersionVector(new_versions)
-
-    def dominates(self, other: 'VersionVector') -> bool:
+    def __init__(self, process_id: str, all_process_ids: list[str]) -> None:
         """
-        Check if this version dominates (is strictly newer than) other.
+        Initialize the causal broadcast handler.
+
+        Args:
+            process_id: This process's identifier.
+            all_process_ids: List of all process IDs in the system.
         """
-        all_nodes = set(self.versions.keys()) | set(other.versions.keys())
-        at_least_one_greater = False
+        # HINT: Store process_id, initialize a VectorClock, create an empty
+        # buffer (list) for pending messages, and a list for delivered messages
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-        for node in all_nodes:
-            self_v = self.versions.get(node, 0)
-            other_v = other.versions.get(node, 0)
-
-            if self_v < other_v:
-                return False
-            if self_v > other_v:
-                at_least_one_greater = True
-
-        return at_least_one_greater
-
-    def concurrent_with(self, other: 'VersionVector') -> bool:
+    def broadcast_send(self, message: str) -> tuple[str, VectorClock]:
         """
-        Check if versions are concurrent (conflict).
+        Prepare a message for broadcast.
+
+        Increments the local clock and returns the message with its timestamp.
+        The caller is responsible for actually sending to all processes.
+
+        Args:
+            message: The message content to broadcast.
+
+        Returns:
+            Tuple of (message, vector clock to attach).
         """
-        return not self.dominates(other) and not other.dominates(self) and self.versions != other.versions
+        # HINT: Increment clock for self.process_id, return (message, deepcopy of clock)
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-    def __repr__(self) -> str:
-        items = sorted(self.versions.items())
-        return "{" + ", ".join(f"{k}:{v}" for k, v in items) + "}"
+    def receive_message(
+        self, sender_id: str, message: str, sender_clock: VectorClock
+    ) -> list[tuple[str, str]]:
+        """
+        Receive a broadcast message — buffer it, then deliver any ready messages.
 
+        A message is "causally ready" when:
+            1. sender_clock[sender_id] == self.clock[sender_id] + 1
+            2. sender_clock[j] <= self.clock[j] for all j != sender_id
 
-def demonstrate_vector_clocks():
-    """Demonstrate basic vector clock operations."""
-    print("=" * 60)
-    print("VECTOR CLOCK DEMONSTRATION")
-    print("=" * 60)
+        When a message is delivered:
+            - Update self.clock by merging with sender_clock and incrementing
+            - Add to delivered list
+            - Check if any buffered messages are now ready
 
-    # Create three processes
-    alice = Process("A")
-    bob = Process("B")
-    carol = Process("C")
+        Args:
+            sender_id: The process that sent the message.
+            message: The message content.
+            sender_clock: The vector clock attached to the message.
 
-    print("\n--- Scenario: Three processes exchanging messages ---\n")
+        Returns:
+            List of (sender_id, message) pairs that were delivered (in order).
+            May include the current message and/or previously buffered messages.
+        """
+        # HINT:
+        # 1. Add (sender_id, message, sender_clock) to the pending buffer
+        # 2. Loop: scan buffer for any causally ready message
+        #    - If found, remove from buffer, deliver it (merge clock + increment),
+        #      add to result list, restart scan (new deliveries may unblock others)
+        #    - If none found, break
+        # 3. Return list of delivered (sender_id, message) pairs
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-    # Alice does local event
-    e1 = alice.local_event("a1")
-    print(f"Alice: {e1.name} at {e1.clock}")
+    def _is_causally_ready(
+        self, sender_id: str, sender_clock: VectorClock
+    ) -> bool:
+        """
+        Check if a message is causally ready for delivery.
 
-    # Bob does local event
-    e2 = bob.local_event("b1")
-    print(f"Bob: {e2.name} at {e2.clock}")
+        Args:
+            sender_id: The sender of the message.
+            sender_clock: The vector clock of the message.
 
-    # Alice sends to Bob
-    e3, msg_clock = alice.send("a2_send_to_bob")
-    print(f"Alice: {e3.name} at {e3.clock}")
+        Returns:
+            True if the message can be delivered now.
+        """
+        # HINT: Check the two conditions:
+        # 1. sender_clock.get(sender_id) == self.clock.get(sender_id) + 1
+        # 2. For all other process IDs, sender_clock.get(j) <= self.clock.get(j)
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-    e4 = bob.receive("b2_recv_from_alice", msg_clock)
-    print(f"Bob: {e4.name} at {e4.clock}")
+    @property
+    def delivered_messages(self) -> list[tuple[str, str]]:
+        """Return the list of delivered (sender_id, message) pairs in order."""
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")
 
-    # Bob sends to Carol
-    e5, msg_clock = bob.send("b3_send_to_carol")
-    print(f"Bob: {e5.name} at {e5.clock}")
-
-    e6 = carol.receive("c1_recv_from_bob", msg_clock)
-    print(f"Carol: {e6.name} at {e6.clock}")
-
-    # Compare events
-    print("\n--- Comparing events ---\n")
-
-    comparisons = [
-        (e1, e4, "Alice's a1 vs Bob's b2 (message delivery)"),
-        (e2, e4, "Bob's b1 vs Bob's b2 (same process)"),
-        (e1, e2, "Alice's a1 vs Bob's b1 (concurrent)"),
-        (e1, e6, "Alice's a1 vs Carol's c1 (transitive)"),
-    ]
-
-    for ev1, ev2, desc in comparisons:
-        ordering = ev1.clock.compare(ev2.clock)
-        print(f"{desc}")
-        print(f"  {ev1.name} {ev1.clock} vs {ev2.name} {ev2.clock}")
-        print(f"  Result: {ordering.value}")
-        print()
-
-
-def demonstrate_conflict_detection():
-    """Demonstrate version vectors for conflict detection."""
-    print("\n" + "=" * 60)
-    print("CONFLICT DETECTION WITH VERSION VECTORS")
-    print("=" * 60)
-
-    # Scenario: Distributed key-value store
-    print("\n--- Scenario: Concurrent writes to same key ---\n")
-
-    # Initial version
-    v0 = VersionVector({"A": 1})
-    print(f"Initial version: {v0}")
-
-    # Node A updates
-    v1 = v0.update("A")
-    print(f"Node A writes: {v1}")
-
-    # Node B updates (from same initial version - concurrent!)
-    v2 = v0.update("B")
-    print(f"Node B writes (concurrent): {v2}")
-
-    # Check for conflict
-    print(f"\nv1 dominates v2: {v1.dominates(v2)}")
-    print(f"v2 dominates v1: {v2.dominates(v1)}")
-    print(f"Concurrent (conflict): {v1.concurrent_with(v2)}")
-
-    # Resolution: merge and create new version
-    v3 = v1.merge(v2).update("A")
-    print(f"\nAfter conflict resolution by A: {v3}")
-    print(f"v3 dominates v1: {v3.dominates(v1)}")
-    print(f"v3 dominates v2: {v3.dominates(v2)}")
-
-
-def exercise_causal_broadcast():
-    """
-    TODO Exercise: Implement causal broadcast using vector clocks.
-
-    Requirements:
-    1. Messages must be delivered in causal order
-    2. If send(m1) → send(m2), then deliver(m1) → deliver(m2)
-    3. Buffer messages until causally ready
-
-    Hint:
-    - Message is causally ready if:
-      * sender's component equals msg_clock[sender]
-      * all other components <= local_clock
-    """
-    print("\n" + "=" * 60)
-    print("EXERCISE: CAUSAL BROADCAST")
-    print("=" * 60)
-    print("\nTODO: Implement causal broadcast")
-    print("See the docstring for requirements")
-
-
-def exercise_distributed_snapshot():
-    """
-    TODO Exercise: Implement Chandy-Lamport distributed snapshot.
-
-    The algorithm:
-    1. Initiator records local state, sends marker on all outgoing channels
-    2. When process receives first marker:
-       - Record local state
-       - Send marker on all outgoing channels
-    3. For each incoming channel:
-       - If marker not yet received: record all messages until marker arrives
-       - These recorded messages are "in-flight" at snapshot time
-
-    Hint: Use vector clocks to identify "in-flight" messages
-    """
-    print("\n" + "=" * 60)
-    print("EXERCISE: DISTRIBUTED SNAPSHOT")
-    print("=" * 60)
-    print("\nTODO: Implement Chandy-Lamport algorithm")
-    print("See the docstring for the algorithm")
-
-
-if __name__ == "__main__":
-    demonstrate_vector_clocks()
-    demonstrate_conflict_detection()
-
-    exercise_causal_broadcast()
-    exercise_distributed_snapshot()
-
-    print("\n" + "=" * 60)
-    print("ADDITIONAL EXERCISES")
-    print("=" * 60)
-    print("""
-1. Trace Exercise:
-   Given events: A1, A2 (send to B), B1, B2 (recv from A), B3 (send to C),
-                 C1 (recv from B), A3 (send to C), C2 (recv from A)
-   Draw the vector clock at each event.
-   Which events are concurrent?
-
-2. Implement Lamport timestamps and compare with vector clocks:
-   - When does Lamport fail to detect concurrency?
-   - How much space does each approach use?
-
-3. Implement a distributed counter using version vectors:
-   - Support increment() on any node
-   - Support read() that returns total count
-   - Handle merge() when nodes synchronize
-
-4. Implement Hybrid Logical Clocks (HLC):
-   - HLC = (physical_time, logical_counter, node_id)
-   - physical_time should be close to wall clock
-   - logical_counter handles events within same millisecond
-   - Compare space efficiency vs vector clocks
-
-5. Build a simple chat system with causal delivery:
-   - Multiple users can send messages
-   - Messages are delivered in causal order
-   - Display messages with their vector clocks
-""")
+    @property
+    def pending_count(self) -> int:
+        """Return the number of messages waiting in the buffer."""
+        raise NotImplementedError("YOUR IMPLEMENTATION HERE")

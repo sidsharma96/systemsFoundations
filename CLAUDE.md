@@ -7,6 +7,14 @@ See SPEC.md for the full specification.
 ## IMPORTANT
 All markdowns should be compatible with Obsidian formats for viewing, reading, linking and navigating around
 
+## File Naming Convention
+- NEVER use `README.md` for module content files (only the root repo README.md is allowed)
+- Module content files use descriptive names matching their topic: `processes.md`, `replication.md`, `consensus.md`
+- The filename should match the directory name (e.g., `01_processes/processes.md`, `02_replication/replication.md`)
+- Building block files use numeric prefix: `01_load_balancing.md`, `02_caching.md`
+- Part-level overview files are named `overview.md`
+- Module-level index files match the module topic: `operating_systems.md`, `databases.md`, `ai_ml_systems.md`
+
 ## CRITICAL: Two Types of Exercises
 
 ### Type 1: Implementation Exercises (Part 1 — theory modules)
@@ -24,8 +32,8 @@ These are MARKDOWN files with open-ended design problems.
 - NO full solutions (design problems are open-ended)
 - These ARE fully written by Claude Code (they're the learning material, not stubs)
 
-## README Structure (Theory Modules)
-Every theory module README must have ALL of these sections:
+## Content Structure (Theory Modules)
+Every theory module content file must have ALL of these sections:
 1. What Is It?
 2. How It Works (with diagrams — Mermaid + ASCII art)
 3. Production Reality (CRITICAL — bridge textbook to real systems, name specific companies/systems)
@@ -35,7 +43,7 @@ Every theory module README must have ALL of these sections:
 7. Textbook References (specific chapters in OSTEP, DDIA, Database Internals, TCP/IP Illustrated)
 8. Exercises (description + system design connection)
 
-## README Structure (Building Blocks — Module 07)
+## Content Structure (Building Blocks — Module 07)
 Each building block file must have:
 1. What It Is
 2. When to Use It

@@ -16,6 +16,7 @@ Most systems study resources stop at explaining how things work. This curriculum
 ## Learning Path
 
 ```mermaid
+%%{init: {'theme':'base', 'themeVariables': {'darkMode': true, 'background': '#2e3440', 'primaryColor': '#3b4252', 'primaryTextColor': '#eceff4', 'primaryBorderColor': '#81a1c1', 'lineColor': '#88c0d0', 'secondaryColor': '#434c5e', 'tertiaryColor': '#2e3440', 'nodeTextColor': '#eceff4', 'edgeLabelBackground': '#3b4252', 'clusterBkg': '#2e3440', 'clusterBorder': '#4c566a', 'titleColor': '#d8dee9', 'textColor': '#d8dee9'}}}%%
 graph TD
     subgraph "Part 1: Theory Foundations"
         M01[01 Operating Systems]
@@ -70,17 +71,17 @@ graph TD
 
 | Module | Part | Name | Type | Est. Time |
 |--------|------|------|------|-----------|
-| 01 | Foundations | [[part_1_foundations/01_operating_systems/README\|Operating Systems]] | Theory + Implementation | 4-6 weeks |
-| 02 | Foundations | [[part_1_foundations/02_networking/README\|Networking]] | Theory + Implementation | 3-4 weeks |
-| 03 | Foundations | [[part_1_foundations/03_databases/README\|Databases]] | Theory + Implementation | 4-5 weeks |
-| 04 | Foundations | [[part_1_foundations/04_distributed_systems/README\|Distributed Systems]] | Theory + Implementation | 4-6 weeks |
-| 05 | Modern Systems | [[part_2_modern_systems/05_ai_ml_systems/README\|AI/ML Systems Engineering]] | Theory + Implementation | 3-4 weeks |
-| 06 | Modern Systems | [[part_2_modern_systems/06_observability_operations/README\|Observability & Operations]] | Theory + Scenarios | 2-3 weeks |
-| 07 | Building Blocks | [[part_3_building_blocks/07_building_blocks/README\|Building Blocks]] | Reference | 2-3 weeks |
-| 08 | Design Practice | [[part_4_design_practice/08_high_level_design/README\|High-Level Design]] | Design Exercises (18) | 6-9 weeks |
-| 09 | Design Practice | [[part_4_design_practice/09_deep_dive_exercises/README\|Deep-Dive Exercises]] | Analysis Exercises | 3-4 weeks |
-| 10 | Design Practice | [[part_4_design_practice/10_low_level_design/README\|Low-Level Component Design]] | Design Exercises (10) | 3-4 weeks |
-| 11 | Estimation | [[part_5_estimation/11_estimation/README\|Back-of-Envelope Estimation]] | Drills + Reference | 1-2 weeks |
+| 01 | Foundations | [[part_1_foundations/01_operating_systems/operating_systems\|Operating Systems]] | Theory + Implementation | 4-6 weeks |
+| 02 | Foundations | [[part_1_foundations/02_networking/networking\|Networking]] | Theory + Implementation | 3-4 weeks |
+| 03 | Foundations | [[part_1_foundations/03_databases/databases\|Databases]] | Theory + Implementation | 4-5 weeks |
+| 04 | Foundations | [[part_1_foundations/04_distributed_systems/distributed_systems\|Distributed Systems]] | Theory + Implementation | 4-6 weeks |
+| 05 | Modern Systems | [[part_2_modern_systems/05_ai_ml_systems/ai_ml_systems\|AI/ML Systems Engineering]] | Theory + Implementation | 3-4 weeks |
+| 06 | Modern Systems | [[part_2_modern_systems/06_observability_operations/observability_operations\|Observability & Operations]] | Theory + Scenarios | 2-3 weeks |
+| 07 | Building Blocks | [[part_3_building_blocks/07_building_blocks/building_blocks\|Building Blocks]] | Reference | 2-3 weeks |
+| 08 | Design Practice | [[part_4_design_practice/08_high_level_design/high_level_design\|High-Level Design]] | Design Exercises (18) | 6-9 weeks |
+| 09 | Design Practice | [[part_4_design_practice/09_deep_dive_exercises/deep_dive_exercises\|Deep-Dive Exercises]] | Analysis Exercises | 3-4 weeks |
+| 10 | Design Practice | [[part_4_design_practice/10_low_level_design/low_level_design\|Low-Level Component Design]] | Design Exercises (10) | 3-4 weeks |
+| 11 | Estimation | [[part_5_estimation/11_estimation/estimation\|Back-of-Envelope Estimation]] | Drills + Reference | 1-2 weeks |
 
 **Total**: 36-50 weeks at 10-15 hours/week (not meant to be done linearly — see "Where to Start" below).
 
@@ -92,7 +93,7 @@ graph TD
 Start with Part 1 sequentially (Modules 01-04). These build on each other. Then move to Module 07 (Building Blocks) and Module 11 (Estimation) before tackling design exercises.
 
 **Senior engineer aiming for staff**
-Skim Part 1 READMEs — focus on the Production Reality and Deep-Dive Questions sections to find gaps. Go deep on Module 05 (AI/ML Systems) if targeting AI companies. Spend most time on Part 4 design exercises.
+Skim Part 1 module files — focus on the Production Reality and Deep-Dive Questions sections to find gaps. Go deep on Module 05 (AI/ML Systems) if targeting AI companies. Spend most time on Part 4 design exercises.
 
 **Already strong on theory, need interview prep**
 Start with Module 11 (Estimation), then Module 07 (Building Blocks), then go straight to Part 4 design exercises. Refer back to Part 1 theory as needed.
