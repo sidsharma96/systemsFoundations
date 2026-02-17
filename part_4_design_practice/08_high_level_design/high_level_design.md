@@ -1,352 +1,240 @@
-# Case Studies
+# High-Level Design Exercises
 
-Applying system design concepts to real problems. Each case study follows a structured approach.
+How to approach system design interviews and self-study exercises. This module contains 22 design exercises — 18 core exercises spanning six company archetypes (collaborative tools, social platforms, AI-native systems, infrastructure, data/analytics, and media/commerce) plus 4 supplementary exercises covering advanced patterns (stream aggregation, financial systems, flash sale contention, and file sync).
 
-## Industry Case Studies
+## The 5-Step Framework
 
-Learn from how successful companies solved scaling challenges:
+Every design conversation follows the same arc. Internalize this structure until it becomes automatic.
 
-- **[Industry Case Studies](./industry_case_studies.md)**: Real-world lessons from WhatsApp, GitHub, Netflix, Airbnb, LinkedIn, Stripe, Uber, and Notion
+### Step 1: Clarify Requirements (5 minutes)
 
----
+The brief is deliberately vague. Your first job is to ask questions, not draw boxes.
 
-## Interview-Style Case Studies
+**Functional requirements** — What does the system actually do?
+- What are the core user actions? (post, read, search, collaborate)
+- What are the data entities and relationships?
+- What features are explicitly out of scope?
 
-## Case Study 1: URL Shortener
+**Non-functional requirements** — How well does it need to do it?
+- Latency targets (p50, p99 — not just "fast")
+- Availability target (99.9%? 99.99%?)
+- Consistency model (strong? eventual? causal?)
+- Durability guarantees (can we lose data? how much?)
 
-### Requirements
+**Distinguish must-haves from nice-to-haves.** An interviewer who says "design Twitter" might mean the timeline, the search, the DM system, or the ads platform. Narrow the scope before designing.
 
-**Functional**:
-- Create short URL from long URL
-- Redirect short URL to original
-- Custom short URLs (optional)
-- Analytics (optional)
+> **Anti-pattern**: Jumping straight to "let's put a load balancer in front of some servers." You're solving a problem you haven't defined yet.
 
-**Non-Functional**:
-- 100M URLs created per month
-- 10:1 read/write ratio
-- Short URLs should be short
-- High availability
+### Step 2: Estimate Scale (5 minutes)
 
-### Estimation
+Back-of-envelope math grounds the design in reality. Without numbers, you can't justify your architectural choices.
 
-```
-Write: 100M/month = 40/sec
-Read: 400/sec (10x writes)
-Storage: 100M * 500 bytes = 50 GB/month
-5 years: 3 TB
-```
+**What to estimate:**
+- Daily active users (DAU) and peak concurrent users
+- Read/write ratio and requests per second (RPS)
+- Data volume: storage per record, total storage over time
+- Bandwidth: ingress and egress at peak
+- Working set size (does it fit in memory?)
 
-### Design
+**How to estimate:**
+1. Start with DAU
+2. Derive peak RPS: `DAU * actions_per_day / 86400 * peak_multiplier`
+3. Derive storage: `records_per_day * bytes_per_record * retention_period`
+4. Sanity-check against known systems (see [[estimation|Module 11: Estimation]])
 
-```
-                      +-> Write API -> DB (writes)
-User -> LB -> API ----+
-                      +-> Read API -> Cache -> DB
-```
+> **Anti-pattern**: Skipping estimation entirely, then proposing a single PostgreSQL instance for a system handling 500K writes/second.
 
-**Short URL Generation**:
-```
-Option 1: Counter + Base62
-  - Counter: 1, 2, 3, ...
-  - Base62: a, b, ..., z, A, ..., Z, 0, ..., 9
-  - 7 chars = 62^7 = 3.5 trillion URLs
+### Step 3: High-Level Design (10 minutes)
 
-Option 2: Hash + Collision Check
-  - MD5(long_url)[:7]
-  - Check if exists, if collision, try again
-```
+Draw the major components and data flow. This is your system's skeleton.
 
-**Database Schema**:
-```sql
-urls:
-  id: BIGINT PRIMARY KEY
-  short_code: VARCHAR(10) UNIQUE INDEX
-  long_url: TEXT
-  created_at: TIMESTAMP
-  user_id: BIGINT (optional)
-```
+**What to include:**
+- Client types (web, mobile, API consumers)
+- API layer (REST, gRPC, WebSocket)
+- Core services and their responsibilities
+- Data stores (and why you chose each one)
+- Async processing (queues, workers)
+- Caching layers
 
-### Deep Dive: Scaling
+**What NOT to include yet:**
+- Implementation details of any single component
+- Specific database schemas
+- Failure handling
 
-**Caching**: Cache popular short codes in Redis
-**Partitioning**: By short_code hash
-**Read replicas**: For read scaling
+This diagram should fit on one whiteboard panel. If it doesn't, you've gone too deep too early.
 
----
+> **Anti-pattern**: Drawing 15 microservices with arrows everywhere. Start with 3-5 components and expand only when the interviewer asks.
 
-## Case Study 2: Rate Limiter
+### Step 4: Deep Dive (20 minutes)
 
-### Requirements
+This is where the interview is won or lost. Pick 2-3 components that are architecturally interesting and go deep.
 
-**Functional**:
-- Limit requests per time window
-- Support different limits by user/endpoint
-- Return 429 when exceeded
+**What "deep" means:**
+- Data model and access patterns
+- Algorithms and data structures (consistent hashing, fan-out, CRDT)
+- Scaling strategy (partitioning, replication, caching)
+- Failure modes and recovery
+- Concrete trade-offs with reasoning
 
-**Non-Functional**:
-- Low latency (< 1ms added)
-- Distributed (multiple servers)
-- Accurate (no significant over-limit)
+**How to pick what to deep-dive on:**
+- What's the hardest part of this system? (Usually the answer to "what makes this different from a CRUD app?")
+- What will break first at scale?
+- What does the interviewer seem interested in?
 
-### Algorithms
+> **Anti-pattern**: Spending 15 minutes on the database schema for a system where the interesting challenge is real-time collaboration.
 
-**Token Bucket**:
-```
-bucket_size: 10
-refill_rate: 1 token/second
+### Step 5: Wrap Up (5 minutes)
 
-on request:
-    if tokens > 0:
-        tokens -= 1
-        allow()
-    else:
-        reject()
-```
+Demonstrate operational maturity by discussing what happens after the code ships.
 
-**Sliding Window Log**:
-```
-Keep timestamp of each request in window
-Count requests in last window
-Accurate but memory-intensive
-```
+**Cover:**
+- Monitoring and alerting (what SLIs would you track?)
+- Deployment strategy (canary, blue-green)
+- Known limitations and future improvements
+- Cost considerations at scale
+- How the system degrades under failure (graceful degradation plan)
 
-**Sliding Window Counter**:
-```
-Track count in current and previous window
-Weighted average based on position in current window
-Approximate but memory-efficient
-```
-
-### Design
-
-```
-User -> Rate Limiter Middleware -> API
-
-Rate Limiter:
-  1. Build key (user_id:endpoint)
-  2. Check limit in Redis
-  3. If under: increment, allow
-  4. If over: reject with 429
-```
-
-**Redis Implementation**:
-```lua
--- Sliding window with sorted set
-ZADD requests <timestamp> <request_id>
-ZREMRANGEBYSCORE requests 0 <now - window>
-ZCARD requests
-```
+> **Anti-pattern**: Ending with "and that's it." Always leave the interviewer thinking you'd be great to operate this system with at 3 AM.
 
 ---
 
-## Case Study 3: Distributed Cache
+## Common Mistakes
 
-### Requirements
+### 1. Solving Before Understanding
+Jumping to architecture before clarifying requirements. Every minute spent on requirements saves five minutes of misdirected design.
 
-**Functional**:
-- Get/Set/Delete operations
-- TTL support
-- Eviction when full
+### 2. One-Size-Fits-All Architecture
+Proposing the same "load balancer → API servers → database + cache" for every problem. Design exercises test whether you can identify what makes *this* system unique.
 
-**Non-Functional**:
-- Sub-millisecond latency
-- Scales to petabytes
-- High availability
+### 3. Ignoring Failure Modes
+Production systems fail. Network partitions happen, disks fill up, services crash. A design that only works on the happy path is incomplete. Ask yourself: "What happens when X goes down?"
 
-### Design
+### 4. Not Discussing Trade-offs
+Every architectural decision is a trade-off. If you pick eventual consistency, explain what you gain (availability, latency) and what you lose (stale reads). If you pick strong consistency, explain the cost. "It depends" is the right answer — followed by "and here's what it depends on."
 
-```
-                    +-> Cache Node 1
-Client -> Router ---+-> Cache Node 2
-                    +-> Cache Node 3
+### 5. Over-Engineering
+Adding components you can't justify. Every box on the diagram should answer the question: "What problem does this solve that I can't solve without it?" If you can't answer, remove it.
 
-Routing: Consistent hashing
-```
+### 6. Ignoring the Numbers
+Saying "we'll shard the database" without knowing whether you need sharding. A single PostgreSQL instance handles 50K queries/second. Do you actually need more?
 
-**Consistent Hashing**:
-```
-Hash(key) -> position on ring
-Find first node clockwise from position
-Virtual nodes for balance
-```
-
-**Data Partitioning**:
-- Each key maps to one primary node
-- Optional replication to next N nodes
-
-**Handling Node Failures**:
-```
-Node failure detected
-Requests routed to next healthy node
-When node recovers, sync data
-```
+### 7. Recency Bias
+Defaulting to the newest technology (Kafka for everything, microservices for a 10-person team). Choose technology that fits the problem, not what's trending on Hacker News.
 
 ---
 
-## Case Study 4: News Feed
+## Self-Evaluation Tips
 
-### Requirements
+After completing each exercise, grade yourself honestly against these dimensions:
 
-**Functional**:
-- Users follow other users
-- Users post updates
-- Feed shows posts from followed users
-- Chronological (or ranked) order
+### Requirement Scoping
+- Did you identify the core problem before designing?
+- Did you distinguish functional from non-functional requirements?
+- Did you explicitly state what's out of scope?
 
-**Non-Functional**:
-- 100M DAU
-- Feed load < 200ms
-- Post visible to followers within seconds
+### Scale Awareness
+- Did your numbers match the system's realistic scale?
+- Did your architecture match your numbers? (Don't design for 1M RPS if you estimated 1K RPS.)
+- Did you identify which components hit scaling limits first?
 
-### Design Choices
+### Trade-off Articulation
+- Did you identify at least 2-3 non-obvious trade-offs?
+- Did you explain both sides of each trade-off?
+- Did you make a decision and justify it, rather than waffling?
 
-**Pull Model**:
-```
-On feed request:
-  1. Get list of followed users
-  2. Get recent posts from each
-  3. Merge and sort
-  4. Return top N
+### Depth vs. Breadth Balance
+- Did you go deep on the most interesting components?
+- Did you avoid spending time on commodity components (auth, basic CRUD)?
+- Would an interviewer walk away knowing your technical depth?
 
-Problem: Slow for users following many people
-```
-
-**Push Model (Fan-out on write)**:
-```
-On post:
-  1. Get list of followers
-  2. Write post to each follower's feed
-  3. Follower's feed is pre-computed
-
-Problem: Slow for users with many followers (celebrities)
-```
-
-**Hybrid**:
-```
-Regular users: Push model
-Celebrities (>10K followers): Pull on read
-```
-
-### Data Model
-
-```
-posts:
-  id, user_id, content, created_at
-
-follows:
-  follower_id, followee_id
-
-feeds (pre-computed):
-  user_id, post_id, created_at
-```
-
-### Feed Generation
-
-```python
-def get_feed(user_id):
-    # Get pre-computed feed
-    posts = feed_cache.get(user_id)
-
-    # Add posts from celebrities followed
-    celebrities = get_celebrity_followees(user_id)
-    for celeb in celebrities:
-        posts += get_recent_posts(celeb)
-
-    # Sort and return
-    return sorted(posts, key=lambda p: p.created_at, reverse=True)[:50]
-```
+### Operational Maturity
+- Did you discuss monitoring, deployment, and failure scenarios?
+- Did you consider cost and operational burden?
+- Did you mention graceful degradation?
 
 ---
 
-## Case Study 5: Chat System
+## Pattern Linking
 
-### Requirements
+> Each exercise tags which **Building Blocks** ([[01_load_balancing|Load Balancing]], [[02_caching|Caching]], [[03_message_queues|Message Queues]], etc.) and **Named Patterns** it uses. After completing an exercise, review those building blocks to reinforce the connection.
 
-**Functional**:
-- 1:1 chat
-- Group chat (up to 500 members)
-- Online status
-- Read receipts
-- Message history
+The power of system design fluency comes from recognizing that the same patterns recur across very different systems:
 
-**Non-Functional**:
-- Real-time delivery (< 500ms)
-- Message ordering preserved
-- Messages never lost
-- Offline message support
+- **Fan-out** appears in Twitter timelines, notification systems, and chat group delivery
+- **Consistent hashing** appears in caches, database sharding, and CDN routing
+- **CRDTs/OT** appear in Figma, Notion, collaborative editors, and distributed counters
+- **Write-ahead logs** appear in databases, Kafka, and any system that needs durability
+- **Backpressure** appears in message queues, stream processing, and rate limiting
 
-### Architecture
-
-```
-User A <-> WebSocket Server A <-> Message Queue <-> WebSocket Server B <-> User B
-               |                                          |
-               +---------> Message Storage <--------------+
-```
-
-### Components
-
-**Connection Management**:
-```
-User connects via WebSocket
-Map: user_id -> server_id (in Redis)
-Heartbeat to detect disconnection
-```
-
-**Message Delivery**:
-```
-1. Client sends message
-2. Server validates, generates ID
-3. Store message in DB
-4. Lookup recipient's server
-5. Route message (via queue if different server)
-6. Deliver to recipient's WebSocket
-7. Send acknowledgment to sender
-```
-
-**Group Chat**:
-```
-Small groups: Fan-out on write (push to each member)
-Large groups: Pull on read (paginated history)
-```
-
-**Message Ordering**:
-```
-Per-chat sequence number
-Client orders by sequence number
-Server rejects out-of-order (retransmit)
-```
+When you finish a design exercise, ask: "Which 3-4 building blocks did I use? Could I explain each one from first principles?" If not, go back to [[building_blocks|Module 07]] and fill the gap.
 
 ---
 
-## Practice Template
+## Exercise Index
 
-For each design problem:
+### Collaborative / Real-Time
 
-1. **Clarify Requirements** (5 min)
-   - Functional: What does it do?
-   - Non-functional: Scale, latency, availability
-   - Constraints: What's out of scope?
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 01 | [[01_figma_multiplayer\|Figma Multiplayer]] | Conflict resolution, real-time sync | WebSockets, CRDTs/OT, Caching |
+| 02 | [[02_notion_realtime_editor\|Notion Real-Time Editor]] | Block-based model, offline-first | WebSockets, Message Queues, Databases at Scale |
+| 03 | [[03_collaborative_code_editor\|Collaborative Code Editor]] | Syntax-aware sync, LSP integration | WebSockets, CRDTs/OT, API Design |
 
-2. **Estimate** (5 min)
-   - Users, requests, data size
-   - Storage, bandwidth, servers
+### Social / Feed
 
-3. **High-Level Design** (10 min)
-   - Draw components
-   - Show data flow
-   - Identify key decisions
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 04 | [[04_twitter_timeline\|Twitter Timeline]] | Fan-out, celebrity problem | Caching, Message Queues, Databases at Scale |
+| 05 | [[05_notification_system\|Notification System]] | Multi-channel delivery, deduplication | Message Queues, Rate Limiting, API Design |
+| 06 | [[06_social_graph_service\|Social Graph Service]] | Graph queries at scale, privacy | Caching, Databases at Scale, Service Mesh |
 
-4. **Deep Dive** (20 min)
-   - Critical component details
-   - Handle edge cases
-   - Address bottlenecks
+### AI-Native
 
-5. **Wrap Up** (5 min)
-   - Trade-offs made
-   - Future improvements
-   - Operational concerns
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 07 | [[07_llm_inference_platform\|LLM Inference Platform]] | GPU scaling, cold start | Load Balancing, Caching, Message Queues |
+| 08 | [[08_rag_enterprise_search\|RAG Enterprise Search]] | Chunking, hybrid retrieval | Search Systems, Blob Storage, Message Queues |
+| 09 | [[09_realtime_voice_ai\|Real-Time Voice AI]] | Streaming audio, low latency | CDNs/Edge, Load Balancing, API Design |
 
-## Exercises
+### Infrastructure / Platform
 
-1. **[design_exercises.md](./exercises/design_exercises.md)**: Practice design problems
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 10 | [[10_distributed_task_queue\|Distributed Task Queue]] | Exactly-once, workflow orchestration | Message Queues, Databases at Scale, Rate Limiting |
+| 11 | [[11_feature_flag_system\|Feature Flag System]] | Real-time evaluation, SDK design | Caching, API Design, CDNs/Edge |
+| 12 | [[12_cdn_design\|CDN Design]] | Cache invalidation, edge routing | CDNs/Edge, Load Balancing, Blob Storage |
+
+### Data / Analytics
+
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 13 | [[13_realtime_analytics\|Real-Time Analytics]] | Metric ingestion, time-series storage | Message Queues, Databases at Scale, Caching |
+| 14 | [[14_log_aggregation\|Log Aggregation]] | Petabyte-scale indexing | Search Systems, Blob Storage, Message Queues |
+| 15 | [[15_ab_testing_platform\|A/B Testing Platform]] | Statistical rigor, experiment assignment | Databases at Scale, Message Queues, API Design |
+
+### Media / Commerce
+
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 16 | [[16_video_transcoding\|Video Transcoding]] | Distributed encoding, adaptive bitrate | Message Queues, Blob Storage, CDNs/Edge |
+| 17 | [[17_payment_processing\|Payment Processing]] | Idempotency, exactly-once | Databases at Scale, Message Queues, API Design |
+| 18 | [[18_ride_matching\|Ride Matching]] | Geospatial indexing, real-time matching | Caching, Load Balancing, Databases at Scale |
+
+### Supplementary — Advanced Patterns
+
+| # | Exercise | Key Challenge | Primary Building Blocks |
+|---|----------|---------------|------------------------|
+| 19 | [[19_ad_click_aggregator\|Ad Click Aggregator]] | Hot shards, stream aggregation, exactly-once counting | Message Queues, Databases at Scale, Rate Limiting |
+| 20 | [[20_stock_trading_platform\|Stock Trading Platform]] | Read/write path split, saga/compensation, financial correctness | Databases at Scale, Message Queues, API Design |
+| 21 | [[21_ticketmaster\|Ticket Booking System]] | Flash sale contention, seat holds with TTL, virtual queues | Databases at Scale, Caching, Rate Limiting |
+| 22 | [[22_dropbox_file_sync\|File Storage & Sync]] | Chunked upload, content-addressable dedup, sync protocol | Blob Storage, Databases at Scale, CDNs/Edge |
+
+---
+
+## Connections
+
+- **Prerequisites**: [[building_blocks|Module 07: Building Blocks]] — know your tools before designing with them
+- **Theory foundation**: [[../part_1_foundations/overview|Part 1: Foundations]] — OS, networking, databases, distributed systems
+- **Complementary practice**: [[../09_deep_dive_exercises/deep_dive_exercises|Module 09: Deep-Dive Exercises]] — "what happens when" and "why did they choose" questions
+- **Component-level design**: [[../10_low_level_design/low_level_design|Module 10: Low-Level Design]] — zoom into individual components
+- **Estimation**: [[../../part_5_estimation/11_estimation/estimation|Module 11: Estimation]] — reference numbers for back-of-envelope calculations
