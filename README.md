@@ -78,7 +78,7 @@ graph TD
 | 05 | Modern Systems | [[part_2_modern_systems/05_ai_ml_systems/ai_ml_systems\|AI/ML Systems Engineering]] | Theory + Implementation | 3-4 weeks |
 | 06 | Modern Systems | [[part_2_modern_systems/06_observability_operations/observability_operations\|Observability & Operations]] | Theory + Scenarios | 2-3 weeks |
 | 07 | Building Blocks | [[part_3_building_blocks/07_building_blocks/building_blocks\|Building Blocks]] | Reference | 2-3 weeks |
-| 08 | Design Practice | [[part_4_design_practice/08_high_level_design/high_level_design\|High-Level Design]] | Design Exercises (18) | 6-9 weeks |
+| 08 | Design Practice | [[part_4_design_practice/08_high_level_design/high_level_design\|High-Level Design]] | Design Exercises (22) | 6-9 weeks |
 | 09 | Design Practice | [[part_4_design_practice/09_deep_dive_exercises/deep_dive_exercises\|Deep-Dive Exercises]] | Analysis Exercises | 3-4 weeks |
 | 10 | Design Practice | [[part_4_design_practice/10_low_level_design/low_level_design\|Low-Level Component Design]] | Design Exercises (10) | 3-4 weeks |
 | 11 | Estimation | [[part_5_estimation/11_estimation/estimation\|Back-of-Envelope Estimation]] | Drills + Reference | 1-2 weeks |
@@ -124,10 +124,10 @@ Module 01 (OS, focus on memory + concurrency) → Module 03 (Databases, focus on
 
 ### Interview Format Mapping
 
-- **High-Level System Design** → Module 08 (18 exercises across 6 archetypes)
+- **High-Level System Design** → Module 08 (22 exercises across 6 archetypes + 4 supplementary)
 - **Deep-Dive / "Walk me through..."** → Module 09 (16 structured scenarios)
 - **Low-Level Component Design** → Module 10 (10 component exercises)
-- **Back-of-Envelope Estimation** → Module 11 (15 drills + reference numbers)
+- **Back-of-Envelope Estimation** → Module 11 (19 drills + reference numbers)
 - **Debugging / Troubleshooting** → Module 06 + Module 09 Category 3
 
 ## Connection to systems-forge
@@ -141,6 +141,10 @@ Cross-references appear throughout:
 - Database indexing (Module 03) references B+ trees (systems-forge)
 - Vector search (Module 05) references HNSW graphs (systems-forge)
 - Consistent hashing (Module 07) references hash maps (systems-forge)
+
+## Complementary Resources
+
+**[HelloInterview](https://www.hellointerview.com/)** — A complementary resource for practicing system design interviews with structured feedback. Their guided mock interviews pair well with the design exercises in Module 08, providing a different format (interactive practice vs. self-study deep-dives) for the same core skills. Use HelloInterview for timed practice runs and this curriculum for building the depth of knowledge that makes those practice runs productive.
 
 ## Prerequisites
 
@@ -178,12 +182,12 @@ systemsFoundations/
 │   └── 07_building_blocks/      # Load balancing, caching, queues, etc. (10 topics)
 │
 ├── part_4_design_practice/      # The core training ground
-│   ├── 08_high_level_design/    # 18 system design exercises
+│   ├── 08_high_level_design/    # 22 system design exercises
 │   ├── 09_deep_dive_exercises/  # "Walk me through...", debugging, analysis
 │   └── 10_low_level_design/     # 10 component-level design exercises
 │
 ├── part_5_estimation/           # Back-of-envelope calculations
-│   └── 11_estimation/           # Reference numbers + 15 estimation drills
+│   └── 11_estimation/           # Reference numbers + 19 estimation drills
 │
 ├── resources/                   # Reading list, papers, courses
 └── solutions/                   # Reference solutions (separate from exercises)

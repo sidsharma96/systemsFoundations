@@ -269,6 +269,10 @@ Each chunk is time-partitioned:
 | Application data with some time columns | PostgreSQL with BRIN index | Don't over-engineer; BRIN on timestamp is often sufficient |
 | Log aggregation (petabyte scale) | Elasticsearch or ClickHouse | Need full-text search or flexible analytics, not just time-series |
 
+**Cardinality explosion — the primary TSDB failure mode**: TSDBs index by label combinations. A metric with labels `{service, endpoint, status_code, region, pod}` where each has 10/100/5/3/500 values creates 10 × 100 × 5 × 3 × 500 = 7.5 million unique time series. Each series consumes memory for its active head chunk. Prometheus recommends staying under 10M active series; beyond that, ingestion slows, compaction falls behind, and queries timeout. Mitigation: limit label cardinality at the instrumentation layer (never use `user_id` or `request_id` as a label), use recording rules to pre-aggregate high-cardinality metrics.
+
+**Retention policies**: TSDBs treat retention as a first-class concept — old data is automatically dropped or downsampled without manual intervention. Prometheus deletes blocks older than `--storage.tsdb.retention.time` (default 15 days). InfluxDB has per-database retention policies with continuous queries for downsampling. This is fundamentally different from relational databases where data lives forever unless explicitly deleted.
+
 **Technologies:** InfluxDB, Prometheus, TimescaleDB (PostgreSQL extension), QuestDB, VictoriaMetrics. ClickHouse straddles the TSDB/OLAP boundary.
 
 ### Write Amplification, Read Amplification, Space Amplification
@@ -305,6 +309,122 @@ Space Amp:        ┌─────────┐        ┌──────
 ```
 
 **The fundamental trade-off**: You can optimize for any two, but not all three.
+
+### Probabilistic Data Structures in Storage Engines
+
+Storage engines use probabilistic data structures to trade a small, bounded error rate for dramatic savings in space and time. These structures answer approximate questions (membership, frequency, cardinality) without storing the full dataset — critical when the full dataset is millions of keys spread across disk.
+
+#### Bloom Filters
+
+The most important probabilistic structure in storage engines. LSM trees use Bloom filters to avoid unnecessary disk reads during point lookups.
+
+**The problem**: A point lookup in an LSM tree must check each level (memtable → L0 → L1 → L2 → ...) until the key is found. Without optimization, a lookup for a key that doesn't exist in the database requires reading from *every* level — potentially 5-7 disk reads.
+
+**How it works**: A Bloom filter is a bit array of *m* bits with *k* independent hash functions. To insert a key, compute k hash positions and set those bits to 1. To query, check if all k positions are 1.
+
+```
+Bloom Filter (m=16 bits, k=3 hash functions):
+
+Insert "alice":  h1("alice")=2, h2("alice")=5, h3("alice")=11
+Insert "bob":    h1("bob")=5,   h2("bob")=9,   h3("bob")=14
+
+Bit array after inserts:
+Position: 0  1  2  3  4  5  6  7  8  9  10 11 12 13 14 15
+Value:    [0][0][1][0][0][1][0][0][0][1][0][1][0][0][1][0]
+
+Query "carol": h1("carol")=2, h2("carol")=7, h3("carol")=14
+  Position 2: 1 ✓  Position 7: 0 ✗  → Definitely NOT in set
+
+Query "alice": h1("alice")=2, h2("alice")=5, h3("alice")=11
+  Position 2: 1 ✓  Position 5: 1 ✓  Position 11: 1 ✓  → Probably in set
+```
+
+**Key properties:**
+- **No false negatives**: If the filter says "not present," the key is *definitely* not in this SSTable. Skip the disk read.
+- **Bounded false positives**: The filter may say "present" when the key isn't there — triggering one unnecessary disk read. The false positive rate is approximately `(1 - e^(-kn/m))^k` where n is the number of inserted keys.
+- **Space-efficient**: At 10 bits per key, the false positive rate is ~1%. An SSTable with 1M keys needs only ~1.2 MB for its Bloom filter — trivially fits in memory.
+
+**In RocksDB**: Each SSTable has its own Bloom filter stored in the meta block. The `bits_per_key` parameter (default 10) controls the space/accuracy trade-off. At 10 bits/key and 3 hash functions, ~99% of negative lookups are answered by the Bloom filter alone — turning a 5-level LSM read into a single disk read on average.
+
+```
+LSM Point Lookup WITH Bloom Filters:
+
+Query: GET("user:42")
+
+  MemTable → not found
+  L0-SST-a → Bloom: "definitely not here" → SKIP     ← saved 1 disk read
+  L0-SST-b → Bloom: "definitely not here" → SKIP     ← saved 1 disk read
+  L1-SST-3 → Bloom: "maybe here" → read from disk → FOUND ✓
+
+Without Bloom: 4 disk reads
+With Bloom:    1 disk read + 3 Bloom checks (microseconds, in memory)
+```
+
+#### HyperLogLog (Cardinality Estimation)
+
+Answers: "How many *distinct* elements are in this set?" using O(1) space, regardless of set size.
+
+**The problem**: Counting unique users, unique IPs, or unique search queries over billions of events. Keeping a full set in memory is infeasible (1B unique UUIDs = ~16 GB). Even a hash set grows linearly with cardinality.
+
+**How it works**: Hash each element, observe the maximum number of leading zeros in the hash values. The intuition: if you've seen a hash with 10 leading zeros, you've probably seen ~2^10 = 1024 distinct elements (because each leading zero halves the probability). HyperLogLog uses multiple "registers" (typically 2^14 = 16384) to reduce variance, achieving ~0.8% standard error.
+
+**Space**: 12 KB for ~0.8% error, regardless of whether the actual cardinality is 1000 or 1 billion.
+
+**In production**:
+- **Redis** `PFADD` / `PFCOUNT`: The standard way to count unique visitors, unique sessions, unique search terms. Each HyperLogLog uses 12 KB.
+- **ClickHouse** `uniqHLL12()`: Approximate distinct count for analytics queries.
+- **Presto/Trino** `approx_distinct()`: Uses HyperLogLog internally for distributed cardinality estimation across petabyte-scale data lakes.
+- **Design connection**: [[../../part_4_design_practice/08_high_level_design/13_realtime_analytics.md|Exercise 13 — Real-Time Analytics]] uses HyperLogLog for counting unique viewers/visitors without storing individual user IDs.
+
+#### Count-Min Sketch (Frequency Estimation)
+
+Answers: "How many times has this element appeared?" using sub-linear space.
+
+**The problem**: Finding the top-K most frequent items in a stream (hot ad campaigns, trending hashtags, heavy-hitter API endpoints). Maintaining exact counts for millions of distinct keys requires O(n) memory. A Count-Min Sketch uses O(d × w) memory where d is the number of hash functions (typically 4-5) and w is the width (typically 2^16 = 65536).
+
+**How it works**: A 2D array of counters with d hash functions. To increment key k, hash it with each of d functions and increment d[i][h_i(k)]. To query the count of k, take the *minimum* across d[i][h_i(k)] (hence "Count-Min").
+
+```
+Count-Min Sketch (d=3 hash rows, w=8 columns):
+
+Event stream: ["AAPL", "GOOG", "AAPL", "AAPL", "TSLA", "GOOG"]
+
+After processing:
+         col 0  col 1  col 2  col 3  col 4  col 5  col 6  col 7
+Row 0:  [  0  ] [  3  ] [  0  ] [  2  ] [  0  ] [  0  ] [  1  ] [  0  ]
+Row 1:  [  0  ] [  0  ] [  1  ] [  0  ] [  3  ] [  2  ] [  0  ] [  0  ]
+Row 2:  [  2  ] [  0  ] [  0  ] [  3  ] [  1  ] [  0  ] [  0  ] [  0  ]
+
+Query count("AAPL"): h0→col1(3), h1→col4(3), h2→col3(3) → min = 3 ✓ exact
+Query count("TSLA"): h0→col6(1), h1→col2(1), h2→col4(1) → min = 1 ✓ exact
+```
+
+**Key properties:**
+- **Never undercounts**: The true count ≤ the estimated count. Errors are always overestimates (due to hash collisions).
+- **Error bound**: With width w, the overcount is bounded by total_stream_count / w with probability 1 - (1/2)^d.
+- **Concrete sizing**: A sketch with d=5, w=65536 uses ~1.3 MB and has error bound of total_count / 65536 — for a stream of 1 billion events, the maximum overcount on any key is ~15000 with 96.9% probability.
+
+**In production**:
+- **Hot key detection**: Stream processors use Count-Min Sketch to detect hot partition keys in real time, triggering automatic key salting or repartitioning.
+- **Design connection**: [[../../part_4_design_practice/08_high_level_design/19_ad_click_aggregator.md|Exercise 19 — Ad Click Aggregator]] uses Count-Min Sketch for detecting hot ad campaigns within seconds, enabling automatic shard splitting before the hot shard causes downstream backpressure.
+- **Top-K with Count-Min Sketch**: Maintain a min-heap of size K alongside the sketch. For each event, query the sketch for the updated count and insert into the heap if it exceeds the current minimum. This gives approximate top-K in O(1) space per event.
+
+#### Cuckoo Filters
+
+A modern alternative to Bloom filters that supports *deletion* — critical for mutable data sets where keys are removed.
+
+**Key differences from Bloom filters:**
+- **Supports delete**: Can remove keys without rebuilding the filter (Bloom filters cannot — unsetting bits might affect other keys)
+- **Better space efficiency**: At the same false positive rate, Cuckoo filters use ~15% less space than Bloom filters when the target false positive rate is below 3%
+- **Used in**: Some LSM implementations for dynamic SSTables, network routers for packet classification, and deduplication systems
+
+**When to choose which:**
+| Scenario | Best Choice | Why |
+|----------|------------|-----|
+| LSM SSTable filter (immutable) | Bloom filter | Simpler, well-understood, no deletions needed |
+| Dynamic membership set | Cuckoo filter | Needs deletion support |
+| Very low false positive rate (< 0.1%) | Bloom filter | More predictable at extreme accuracy |
+| Space-constrained with moderate FP rate | Cuckoo filter | Better space efficiency at 1-3% FP rate |
 
 ## Production Reality
 

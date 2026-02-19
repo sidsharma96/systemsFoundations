@@ -209,6 +209,7 @@ What a strong answer addresses:
   - [[../../part_1_foundations/04_distributed_systems/06_stream_processing/stream_processing|Stream Processing]] — market data ingestion and fan-out, real-time portfolio valuation for active users
   - [[../../part_1_foundations/04_distributed_systems/03_partitioning/partitioning|Partitioning]] — account-level partitioning for order processing, symbol-level partitioning for market data
   - [[../../part_1_foundations/03_databases/04_recovery/recovery|Recovery]] — WAL for order state durability, reconciler for resolving ambiguous order states
+  - [[../../part_1_foundations/01_operating_systems/03_concurrency/concurrency|Concurrency]] — hot-symbol contention (multiple orders for AAPL competing for the same balance row), optimistic locking for order validation, lock-free market data fan-out
 - **Building blocks**:
   - [[../../part_3_building_blocks/07_building_blocks/05_api_design|API Design]] — WebSocket for market data streaming, REST for order placement, FIX protocol for exchange communication
   - [[../../part_3_building_blocks/07_building_blocks/04_databases_at_scale|Databases at Scale]] — account ledger (strong consistency), position store, order event log

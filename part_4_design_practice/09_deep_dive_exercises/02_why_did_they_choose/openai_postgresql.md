@@ -259,7 +259,7 @@ The broader lesson: sharding adds massive operational complexity that is almost 
 
 ## Connections
 
-- **Theory modules**: [[../../../part_1_foundations/03_databases/03_transactions/transactions|Transactions]], [[../../../part_1_foundations/03_databases/04_recovery/recovery|Recovery]], [[../../../part_1_foundations/04_distributed_systems/02_replication/replication|Replication]], [[../../../part_1_foundations/04_distributed_systems/03_partitioning/partitioning|Partitioning]]
+- **Theory modules**: [[../../../part_1_foundations/03_databases/01_storage_engines/storage_engines|Storage Engines]], [[../../../part_1_foundations/03_databases/03_transactions/transactions|Transactions]], [[../../../part_1_foundations/03_databases/04_recovery/recovery|Recovery]], [[../../../part_1_foundations/04_distributed_systems/02_replication/replication|Replication]], [[../../../part_1_foundations/04_distributed_systems/03_partitioning/partitioning|Partitioning]]
 - **Building blocks**: [[../../../part_3_building_blocks/07_building_blocks/04_databases_at_scale|Databases at Scale]], [[../../../part_3_building_blocks/07_building_blocks/02_caching|Caching]], [[../../../part_3_building_blocks/07_building_blocks/01_load_balancing|Load Balancing]]
 - **Related deep-dives**: [[cassandra_vs_postgres|Cassandra vs PostgreSQL]], [[../01_what_happens_when/postgres_insert|What Happens When: PostgreSQL INSERT]], [[../03_your_system_is_broken/slow_query|Your System Is Broken: Slow Query]]
 - **Design exercises**: [[../../08_high_level_design/04_twitter_timeline|Twitter Timeline]], [[../../08_high_level_design/17_payment_processing|Payment Processing]]
